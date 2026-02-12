@@ -203,12 +203,45 @@ createApp({
         save() { localStorage.setItem('ff14_roller_v1', JSON.stringify(this.players)); },
         generate() {
             let rolesNeeded = [];
+
             if (this.selectedComp === 'FREE') {
                 const count = this.players.length;
                 if (count === 0) return;
-                if (count >= 1) rolesNeeded.push('T');
-                if (count >= 2) rolesNeeded.push('H');
-                for (let i = 0; i < count - 2; i++) rolesNeeded.push('D');
+
+                const hasT = this.players.some(p => p.selectedJobs.some(j => this.allJobs.T.includes(j)));
+                const hasH = this.players.some(p => p.selectedJobs.some(j => this.allJobs.H.includes(j)));
+                const hasD = this.players.some(p => p.selectedJobs.some(j => this.allJobs.D.includes(j)));
+
+                if (!hasT && !hasH && !hasD) {
+                    alert("😭 请至少勾选一个职业！");
+                    return;
+                }
+
+                let maxT = count >= 4 ? 2 : 1;
+                let maxH = count >= 4 ? 2 : 1;
+                let tCount = 0, hCount = 0;
+
+                for (let i = 0; i < count; i++) {
+                    const player = this.players[i];
+                    const playerRoles = [];
+                    if (player.selectedJobs.some(j => this.allJobs.T.includes(j))) playerRoles.push('T');
+                    if (player.selectedJobs.some(j => this.allJobs.H.includes(j))) playerRoles.push('H');
+                    if (player.selectedJobs.some(j => this.allJobs.D.includes(j))) playerRoles.push('D');
+
+                    if (playerRoles.length === 0) {
+                        alert(`😭 玩家 "${player.name}" 没有可用职业，请至少勾选一个职业！`);
+                        return;
+                }
+
+                let randomRole;
+                do {
+                    randomRole = playerRoles[Math.floor(Math.random() * playerRoles.length)];
+                } while ((randomRole === 'T' && tCount >= maxT) || (randomRole === 'H' && hCount >= maxH));
+
+                if (randomRole === 'T') tCount++;
+                if (randomRole === 'H') hCount++;
+                rolesNeeded.push(randomRole);
+                }
             } else {
                 rolesNeeded = this.selectedComp.split('');
                 if (rolesNeeded.length !== this.players.length) {
@@ -218,19 +251,23 @@ createApp({
                 }
             }
 
-            const shuffledPlayers = [...this.players].sort(() => Math.random() - 0.5);
             let finalMap = [];
             const backtrack = (idx, currentAlloc) => {
-                if (idx === rolesNeeded.length) { finalMap = currentAlloc; return true; }
+                if (idx === rolesNeeded.length) { 
+                    finalMap = currentAlloc; 
+                    return true; 
+                }
                 const roleNeeded = rolesNeeded[idx];
-                const player = shuffledPlayers[idx];
+                const player = this.players[idx];
+
                 let possibleJobs = player.selectedJobs.filter(j => this.allJobs[roleNeeded].includes(j));
-                possibleJobs.sort(() => Math.random() - 0.5);
+                if (possibleJobs.length === 0) return false;
+                possibleJobs = [...possibleJobs].sort(() => Math.random() - 0.5);
                 for (let job of possibleJobs) {
                     if (backtrack(idx + 1, [...currentAlloc, { playerName: player.name, job, role: roleNeeded }])) return true;
                 }
                 return false;
-            };
+            };      
 
             if (backtrack(0, [])) {
                 this.results = finalMap;
